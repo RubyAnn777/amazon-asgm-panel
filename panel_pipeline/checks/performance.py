@@ -11,7 +11,7 @@ the copy of the run has it. (By hand, on the cluster:
 
 Prints one line per task (tiles, wall time, tiles/min, download median, what was busy),
 one per job (node, hours, core-hours, tiles scored in it) and the run's totals. The
-notebook next to it, `performance.ipynb`, shows the same numbers over time and what the
+notebook `notebooks/run_performance.py` shows the same numbers over time and what the
 full plan would cost at the measured pace. Reads only; works on a laptop copy of the run
 too (`rsync` the `detect/` folders, README B6: the log and status files are small).
 
@@ -31,6 +31,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -47,8 +48,8 @@ _HEAD = re.compile(
 _WINDOW = re.compile(
     r"^(?P<rate>\d+) tiles/min, download median (?P<dl_median_s>\d+) s \(slowest "
     r"(?P<dl_max_s>\d+) s\), workers busy (?P<workers_busy>\d+)%, scoring\s*busy "
-    r"(?P<scoring_busy>\d+)%, (?P<retries>\d+) retries$")
-_EMPTY_WINDOW = re.compile(r"^no tile finished in [\d.]+ min, (?P<retries>\d+) retries$")
+    r"(?P<scoring_busy>\d+)%, (?:EE busy )?(?P<retries>\d+)(?: retries|x)$")   # "EE busy 3x" since Nov 2026
+_EMPTY_WINDOW = re.compile(r"^no tile finished in [\d.]+ min, (?:EE busy )?(?P<retries>\d+)(?: retries|x)$")
 _SESSION_START = re.compile(
     r"^(?P<time>\S+)\s+(?P<period>\S+)\s+(?:resuming: (?P<saved>[\d,]+)/[\d,]+ tiles already saved"
     r".*?|starting:) (?P<to_score>[\d,]+) tiles to score, (?P<workers>\d+) workers")
@@ -249,12 +250,21 @@ def find_jobs(run_dir: Path, sess: pd.DataFrame, path: Path | None = None,
                       f"cluster, see the module docstring)")
     since = (sess["started"].min() - pd.Timedelta(days=1)).strftime("%Y-%m-%d") if len(sess) \
         else "2026-01-01"
-    result = subprocess.run(["sacct", "--starttime", since, "-X", "-P", "--format", SACCT_FORMAT],
-                            capture_output=True, text=True)
+    # The jobs of whoever owns the run, not of whoever is reading it: a coauthor viewing
+    # Ruby's run must see Ruby's jobs.
+    owner = run_dir.owner()
+    result = subprocess.run(["sacct", "-u", owner, "--starttime", since, "-X", "-P",
+                             "--format", SACCT_FORMAT], capture_output=True, text=True)
     if result.returncode != 0 or not result.stdout.strip():
         return None, f"jobs listing: sacct failed ({result.stderr.strip()[:200]})"
-    path.write_text(result.stdout)
-    return jobs(path, cluster_tz), f"jobs listing: asked sacct (since {since}) and saved it as {path}"
+    try:
+        path.write_text(result.stdout)
+        saved = f"and saved it as {path}"
+    except OSError:                       # a viewer without write access: keep it in memory
+        saved = "(not saved: the run folder is read-only for you)"
+        path = Path(tempfile.mkstemp(suffix="_jobs.txt")[1])
+        path.write_text(result.stdout)
+    return jobs(path, cluster_tz), f"jobs listing: asked sacct for {owner}'s jobs since {since} {saved}"
 
 
 def assign_jobs(sess: pd.DataFrame, job_table: pd.DataFrame | None,

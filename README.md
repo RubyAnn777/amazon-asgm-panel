@@ -10,6 +10,8 @@ each score. Nothing is published to a website.
 This page is the short, step-by-step guide to running it. Every option and every
 output column is explained in the full reference,
 [`panel_pipeline/README.md`](panel_pipeline/README.md).
+For copy-paste commands on the Goethe cluster (log in, start and stop scoring, check
+progress, copy files home), see the cluster cheat sheet, [`README_cluster.md`](README_cluster.md).
 
 Contents
 
@@ -71,12 +73,11 @@ python panel_pipeline/detect.py --run /work/goldmine/me/runs/aca --frequency qua
 
 ---
 
-Run this to set up the environment when not done!
+Setting up or updating the Python environment (from the repository root):
 
-# Mac
-uv pip sync requirements/panel-macos.txt
-# Goethe
-uv pip sync requirements/panel-linux.txt
+```bash
+uv sync --locked          # installs exactly what uv.lock lists; on Goethe into the shared venv on /work
+```
 
 
 ## 3. A run on the Goethe cluster, step by step
@@ -237,7 +238,15 @@ tail -3 $RUN/detect/quarterly/period=2024Q3/subregion=6/_log.txt   # one task's 
 #  done   R  running   !  has failed tiles   ~  partly done   S  stopped without cleaning up   .  not started
 ```
 
-followed by the tasks worth looking at, with their first error. It only reads, so it is
+followed by the tasks worth looking at, with their first error, a progress bar (in tiles)
+for every task that has started but is not done, and which Slurm job and node each running
+task is on (`--all` shows a bar for every task):
+
+```
+progress per task (tiles saved):
+  monthly   2025-04  subregion 2   [####................]  22%     90/412    running, job 1800424 on node12
+running on: job 1800424 on node12 (4 tasks)
+``` It only reads, so it is
 safe to run as often as you like, on the login node.
 
 ### Step 7. Stop, resume, restart
@@ -252,8 +261,11 @@ safe to run as often as you like, on the login node.
   Finished tasks are not in the new list; half-finished ones continue where they stopped
   (saved tiles are skipped, failed tiles retried). Nothing is scored twice, so
   resubmitting is always safe.
-- A task that failed is simply still in the next `--todo` list. If it keeps failing,
-  `status.py` shows its error.
+- **Leftovers are retried by the job itself.** When a job has worked through its list,
+  it asks `status.py --todo` what is still missing from that list (failed tiles, `S`
+  tasks that died without cleaning up), waits 16 min, and runs those, up to 4 rounds in
+  all. Only a task that still fails after that, or one left behind by a job that ended
+  completely, needs a new task list and `sbatch`. `status.py` shows its error.
 
 ### Step 8. Assemble the panel
 
@@ -379,7 +391,8 @@ panel_pipeline/    OUR PIPELINE. The steps you run:
   README.md            the full reference for every option and column
 cluster/           Goethe scripts: goethe_env.sh, detect_tasks.sbatch, check_login.py
 configs/           one committed config per run
-requirements/      the exact Python packages, per platform
+pyproject.toml     the Python packages we use; uv.lock: their exact versions, Mac and Goethe
+notebooks/         the marimo notebooks (panel, run checks, AMW comparison, run speed)
 amw_comparison/    our scores compared with AMW's published ones (own README)
 models/            AMW's model (the CNN ensemble in use); tracked in git, no download needed
 data/boundaries/   the region files (Amazon_ACA subregions, test areas, Andes)

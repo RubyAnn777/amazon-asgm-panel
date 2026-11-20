@@ -27,6 +27,7 @@ Contents
   - [B5. Storage and backup](#b5-storage-and-backup)
   - [B6. Getting the results](#b6-getting-the-results-on-goethe-or-copied-to-a-laptop)
   - [B7. If something breaks](#b7-if-something-breaks)
+  - [B8. A finished year: assemble, check, compare, notebooks](#b8-a-finished-year-assemble-check-compare-notebooks)
 
 ---
 
@@ -44,10 +45,9 @@ panel_pipeline/
     config.py periods.py grid.py lock.py provenance.py read_panel.py
                           (exception: `python panel_pipeline/lib/config.py` checks a config)
   checks/                 looking at results and measuring speed; nothing here writes a run
-    check_panel.py  panel_overview.ipynb   checks of an assembled panel, and a notebook to show it (A7)
-    explore_runs.ipynb      one run, streamed: tasks, checks, border tiles, the panel against
-                            detect, months against quarters, maps, compare.py's results
-    performance.ipynb + performance.py (a run's speed, limits, core-hours)
+    check_panel.py          the checks of an assembled panel (A7)
+    performance.py          a run's speed, limits, core-hours
+    (the notebooks that show all of this are in notebooks/ at the repository root)
     bench_scoring.py  bench_download.py  overlap/ (tile and chip overlaps)
     tests/                  unit tests; fake_run.py makes a tiny made-up run to try the notebooks on
   docs/                   everything written down about the pipeline; start at docs/README.md
@@ -64,7 +64,8 @@ panel_pipeline/
 amw_comparison/   our scores against AMW's published ones (own README)
 cluster/          Goethe job scripts (Part B)
 configs/          one committed config per run
-requirements/     pinned packages, one list per platform (A1)
+notebooks/        marimo notebooks: panel_overview, explore_runs, amw_comparison, run_performance
+pyproject.toml, uv.lock   the Python packages and their exact versions (A1)
 core/ scripts/ utils/ docs/   AMW's own code and documents, unchanged; we import four files from core/
 ```
 
@@ -78,24 +79,25 @@ repository root.
 
 ### A1. Environment
 
-Python 3.11 and the packages in `requirements/`. The pinned versions are the ones in
-AMW's `requirements-lock_2026-09-18.txt`, so a score on any machine comes from the
-same code.
+Python 3.11 and the packages in `pyproject.toml`, at the exact versions in `uv.lock`.
+Those are the versions of AMW's `requirements-lock_2026-09-18.txt`, so a score on any
+machine comes from the same code.
 
 ```bash
-# once, from the repository root (uv: https://docs.astral.sh/uv/ ; pip works too)
-uv venv venv --python 3.11
-source venv/bin/activate
-uv pip sync requirements/panel-macos.txt        # on Linux: requirements/panel-linux.txt
+# once, from the repository root (uv: https://docs.astral.sh/uv/)
+uv sync --locked                                # makes .venv/ with exactly what uv.lock lists
+source .venv/bin/activate
 earthengine authenticate                        # browser login, once per computer
-python -c "import tensorflow, ee, descarteslabs, geopandas, sklearn; print('ok')"
+python -c "import tensorflow, ee, descarteslabs, geopandas, sklearn, marimo; print('ok')"
 ```
 
-- `requirements/panel.in` lists what we need directly; the two `panel-*.txt` files are
-  the complete pinned lists generated from it, one per platform. Install the `.txt`,
-  never the `.in`. To change a package, edit `panel.in` and regenerate (the command is
-  in the file's header).
-- The venv folder `venv/` is ignored by git.
+- `pyproject.toml` lists what we need directly; `uv.lock` is every package with one exact
+  version, for the Mac and for Linux at once, written by uv. To add or change a package,
+  edit `pyproject.toml`, run `uv lock`, commit both files. `uv sync --locked` refuses to
+  install if the two files disagree, so nobody runs on an unrecorded set of packages.
+- The venv folder `.venv/` is ignored by git.
+- The notebooks: `marimo edit notebooks/panel_overview.py -- --run tests_output/<run>` to
+  work on one, `marimo run notebooks/ -- --run tests_output/<run>` to view them all.
 - Every command below is run from the repository root, with the venv active.
 
 ### A2. The config file
@@ -208,15 +210,30 @@ and `n_clear` (mean number of images per pixel, all and cloud-free), `empty_shar
 
 ```
 2026Q3  try 1: 13,282/34,825 tiles saved (+22, 0 failed) | 11 tiles/min, download median 101 s
-(slowest 106 s), workers busy 82%, scoring busy 18%, 0 retries | 22 downloading, 22 waiting
+(slowest 106 s), workers busy 82%, scoring busy 18%, EE busy 0x | 22 downloading, 22 waiting
 for a worker, 0 waiting to be scored, oldest asked for 121 s ago | about 32.9 h left in this try
 ```
 
 - *workers busy* near 100% and *scoring busy* low: Earth Engine (or the network) is
   the limit; more `--workers` may help, up to the project's limit (B4).
 - *scoring busy* near 100%: this computer's scoring is the limit; more workers won't help.
-- *retries* counts Earth Engine's "too many requests" and network retries; a rising
-  number means you are over a limit.
+- *EE busy* (called *retries* before Nov 2026) counts how often Earth Engine answered a
+  single download "too many requests, ask again" and Google's library asked again by
+  itself. Not a failed tile. A rising number means you are over the request limit.
+
+**Retries: four different things.** A *run* and a *retry* are the same command; there is
+no separate retry mode.
+
+| | what is tried again | who does it | where you see it |
+|---|---|---|---|
+| 1. EE busy | one download request, within seconds | Google's library, inside a tile | *EE busy Nx* in the progress line |
+| 2. tries | the tiles that failed, up to 3 tries per session, 2 and 4 min apart | detect.py | `try 2: retrying N tiles` in the progress lines |
+| 3. rounds | the tasks of the job's list still not done, up to 4 rounds, 16 min apart | the job (`detect_tasks.sbatch`) | `round 2 of 4` in `slurm-<id>.out` |
+| 4. resubmit | everything not done, after the job ended | you: the same `sbatch` again | `status.py` |
+
+A tile only counts as *failed* (`!` in status.py) once 2 has given up, and stays failed
+until 3 or 4 saves it. Then `status.py` lists the task under *done after a retry*
+(`_status.json`: `tiles_recovered`, each with its last error).
 
 **Stopping and resuming.** Ctrl-C (or a scheduler's time limit, or a closed terminal)
 saves what is scored, gives the lock back and stops; only the downloads under way are
@@ -245,7 +262,9 @@ python panel_pipeline/status.py --run ... --todo > tasks.txt
 One line per year, one mark per task, subregions in order:
 `#` done · `R` running (live lock) · `!` has failed tiles · `~` partly done ·
 `S` stopped without cleaning up (stale lock; rerun takes it over) · `.` not started.
-Then a list of the tasks worth looking at, with the first error. `--todo` prints the
+`!`, `~` and `S` are finished by submitting the same task again (a retry, A4).
+Then a list of the tasks worth looking at, with the first error, and the tasks *done after
+a retry* (tiles that failed once and were saved later; 10 shown, `--all` for every one). `--todo` prints the
 `detect.py` commands for tasks not done and not running, **period first** (2018-01
 subregions 1…6, then 2018-02, …), one per line: this is the task list for the cluster.
 It reads only; it is safe while detect.py runs.
@@ -346,10 +365,10 @@ q = read_panel(run, "quarterly", periods=["2025Q2"], subregions=[2, 3],
                columns={"postprocess": ["det_stringent"]})   # a panel assembled with --subregions
 ```
 
-`panel_pipeline/checks/explore_runs.ipynb` reads one run this way, streamed so a big run
+`notebooks/explore_runs.py` reads one run this way, streamed so a big run
 fits a laptop: integrity checks per task, the border tiles (scored twice; which copy the
 panel kept), the assembled panel against detect's counts and values, months against their
-quarter, maps, and `compare.py`'s results against AMW; `checks/panel_overview.ipynb` (A7)
+quarter, maps, and `compare.py`'s results against AMW; `notebooks/panel_overview.py` (A7)
 shows the panel on its own. `python panel_pipeline/checks/tests/fake_run.py
 tests_output/fake_run` makes a tiny made-up run to try it on.
 Reading a whole period of the full Amazon this way needs ~18 GB of memory; on a laptop,
@@ -401,8 +420,8 @@ distance exactly for the chips in each catalogue, identical border copies, and e
 quarter's image counts equal to its months'. It prints one line per check and ends with
 `all checks passed` or the failing rows.
 
-`checks/panel_overview.ipynb` is the notebook to show: set `RUN` and `SUBREGIONS` in its first
-cell, then run all cells. It runs the checks, then shows detections per period, how well
+`notebooks/panel_overview.py` is the notebook to show: `marimo run notebooks/panel_overview.py
+-- --run <run>`, then pick the panel and quarter at the top. It shows the checks, then shows detections per period, how well
 each period was seen, detections by `n_clear`, months against their quarter, a map, AMW's
 distance against the geodesic one, and a few chips through time.
 
@@ -444,10 +463,11 @@ The full click-by-click version is in `panel_pipeline/docs/history/cluster_migra
    curl -LsSf https://astral.sh/uv/install.sh | sh
    export UV_CACHE_DIR=/work/<group>/<user>/cache/uv UV_PYTHON_INSTALL_DIR=/work/<group>/<user>/python
    uv python install 3.11
-   uv venv --python 3.11 /work/<group>/<user>/venvs/amw-panel
-   source /work/<group>/<user>/venvs/amw-panel/bin/activate
-   uv pip sync requirements/panel-linux.txt
+   export UV_PROJECT_ENVIRONMENT=/work/<group>/<user>/venvs/amw-panel   # goethe_env.sh sets all three later
+   cd ~/AMW-mining-detector && uv sync --locked
    ```
+   One environment for everyone: coauthors use this venv read-only (B9), so it must be
+   readable by the group: `chmod -R g+rX /work/<group>/<user>/venvs /work/<group>/<user>/python`.
 4. The service-account key in `~/.secrets/ee-amw-panel.json` (`chmod 600`), then
    `python cluster/check_login.py` on the login node, then once more inside a `test` job.
 5. Fill in `cluster/goethe_env.sh` (group, user, key path) and `source` it in every
@@ -478,7 +498,7 @@ salloc --partition=general1 --nodes=1 --time=4:00:00 --mem=0   # interactive job
 srun python panel_pipeline/plan.py --config configs/<run>.yaml
 exit
 
-# the task list, period first
+# (optional) the task list, period first; the job can also make it itself, see below
 python panel_pipeline/status.py --run /work/<group>/<user>/runs/<run> --todo > /work/<group>/<user>/runs/<run>/tasks.txt
 
 # first test: one task, interactively, watching the progress lines
@@ -486,17 +506,24 @@ salloc --partition=test --nodes=1 --time=1:55:00 --mem=0
 srun python panel_pipeline/detect.py --run /work/.../<run> --frequency quarterly --subregion 6 --from 2024Q3 --to 2024Q3 --workers 20 --limit 200
 exit
 
-# then unattended: N tasks of tasks.txt at a time on one node, W workers each (4 and 5: B4)
-sbatch cluster/detect_tasks.sbatch /work/.../<run>/tasks.txt 4 5
+# then unattended: N tasks at a time on one node, W workers each (4 and 5: B4)
+sbatch cluster/detect_tasks.sbatch /work/.../<run> 2026 4 5    # what of 2026 is not done (also: 2026-07, 2026Q3, all)
+sbatch cluster/detect_tasks.sbatch /work/.../<run>/tasks.txt 4 5   # or exactly the lines of a task file
 squeue --me                                                    # is it running?
 python panel_pipeline/status.py --run /work/.../<run>          # how far? (login node, any time)
 tail -3 /work/.../<run>/detect/quarterly/period=2024Q3/subregion=6/_log.txt
 ```
 
-`cluster/detect_tasks.sbatch` runs the lines of a task file on **one node**, N at a time,
-appending `--workers W` to each. A task that fails is simply still in the next
-`status.py --todo`. **Restart = make a new task list and submit again**; finished tasks
-are skipped in seconds. The tasks in flight × W is the Earth Engine load (B4). A job may
+`cluster/detect_tasks.sbatch` runs detect.py tasks on **one node**, N at a time,
+appending `--workers W` to each. Given a run folder and a year (or period, or `all`), it
+makes its own list when it starts: every such task that is not done and not running
+(`status.py --todo`, saved as `<run>/logs/tasks_<jobid>.txt`). Given a task file, it runs
+exactly its lines. When the list is done, the job runs what of it is still missing (failed
+tiles and stopped tasks) in up to 3 more rounds, 16 min apart. **Start, restart and retry
+are the same command** (`sbatch cluster/detect_tasks.sbatch <run> 2026 4 5`); finished
+tasks are left out, and a task file made earlier still works because finished tasks are
+skipped in seconds. Several jobs on the same list share it: a task another job is
+running is skipped. The tasks in flight × W is the Earth Engine load (B4). A job may
 run 7 days (Goethe cancels longer jobs when it patches nodes); five minutes before that
 Slurm signals the job script, every task saves and gives its lock back, and the next
 task list continues them (verified 28 Oct 2026: four tasks stopped in 5 s).
@@ -506,7 +533,7 @@ task list continues them (verified 28 Oct 2026: four tasks stopped in 5 s).
 Measured on the first big run (27 Oct – 1 Nov 2026: 2025 Q1 and Q2 as quarters and as
 months, subregions 2 and 3, 703,000 tile-periods, 0 failed, about four days of three
 nodes). Until 26 Oct no request answered at all; the cause was in our code (B7, last
-row), not the network or a quota. `checks/performance.ipynb` reads all of the numbers
+row), not the network or a quota. `notebooks/run_performance.py` reads all of the numbers
 below off any run, from the task folders' `_log.txt` and `_status.json` and a saved
 `sacct` listing (`python panel_pipeline/checks/performance.py --run $RUN` prints them).
 
@@ -617,3 +644,63 @@ detect ~230 GB (`docs/findings.md` §7), so on a laptop copy a few periods or on
 | `quota` shows `/work` nearly full | | archive finished periods, ask the group about the quota |
 | `DETECT ERROR: … written by detect.py before the quality columns of 23 Oct` | the folder holds parts from the older detect.py | score into a new run, or move that folder aside |
 | no request answers, anywhere, not even on a laptop: `TimeoutError` after 300 s, `workers busy 100%`, 0 tiles | an Earth Engine expression without a footprint (an `ee.Image.constant` in `quality_bands`, 26 Oct 2026) made Earth Engine open every Sentinel-2 image on the planet per tile | derive every band from the images themselves; `checks/bench_download.py --run $RUN --tiles 1` on the login node shows in seconds whether a request answers |
+
+### B8. A finished year: assemble, check, compare, summaries
+
+Once `status.py` shows every task of a year done (`#`), four jobs, all from the repository
+root. Each is safe to submit again: what is done is skipped.
+
+```bash
+RUN=/work/<group>/<user>/runs/<run>; YEAR=2026
+A=$(sbatch --parsable cluster/assemble.sbatch $RUN $YEAR)     # months + quarters side by side, then check_panel.py --year
+C=$(sbatch --parsable cluster/amw_compare.sbatch $RUN $YEAR)   # needs AMW's files in amw_comparison/data/amw/
+sbatch --dependency=afterok:$A:$C cluster/summaries.sbatch $RUN   # the notebooks' summaries, for fast viewing
+```
+
+- `assemble.sbatch` writes `<run>/panel/` (A7) for the year's months and quarters and
+  checks them; its log is `assemble-<jobid>.out`. Periods of other years are not touched,
+  so the next year is the same command with another `YEAR`, and several years can run as
+  separate jobs at once (each period has its own lock). Failed tiles hold a period back;
+  `sbatch --export=ALL,ALLOW_FAILED=1 cluster/assemble.sbatch ...` assembles it anyway.
+- `amw_compare.sbatch` runs `compare.py --year`, which compares the year's quarters that
+  have an AMW file (AMW publishes quarters from 2025 only). Results go to
+  `<run>/amw_comparison/`; a later year adds its rows to the CSV files there.
+- `summaries.sbatch $RUN [quarter]` runs every notebook in `notebooks/` once as a script, which
+  stores what they read from the whole run in `<run>/summaries/` (group-readable). The
+  notebooks then open in seconds for everyone; nothing is rendered to HTML any more (B9).
+- `--parsable` makes `sbatch` print only the job's number, which `A=$( )` keeps;
+  `--dependency=afterok:$A` starts a job only once job `$A` ended without error.
+- Look at the results with `cluster/view.sbatch` (B9), in the browser, without copying anything.
+
+### B9. Looking at results on Goethe: the notebooks in the browser
+
+The notebooks in `notebooks/` are marimo notebooks: plain Python files that open as
+interactive pages. On Goethe they run next to the data, so nobody copies a run to a laptop.
+
+- **Setup, once (Ruby).** Group read access to the repository (one copy, the one in
+  `/home`), the venv and the runs; the home folder itself only lets the group pass through:
+  ```bash
+  chmod g+x ~ && chmod -R g+rX ~/AMW-mining-detector       # ~/.secrets stays private
+  chmod -R g+rX /work/<group>/<user>/venvs /work/<group>/<user>/python /work/<group>/<user>/runs
+  ```
+  Viewers see whatever is checked out there, so keep it on `main` outside working sessions.
+  Ruby's own runs are written with the default permissions; `ls -l` shows `r` in the middle
+  group of `rwxr-x---` when the group can read.
+- **Viewing (anyone in the group).** `sbatch /home/<group>/<user>/AMW-mining-detector/cluster/view.sbatch`
+  starts the notebooks on a compute node of the `test` partition for two hours and writes
+  `~/marimo-view-<jobid>.out` with the node and port to forward (VS Code's *Ports* tab, or
+  the `ssh -N -L` line it prints) and the address to open (`notebooks/GUIDE.md`). Coauthors get `panel_overview` and
+  `amw_comparison`; the repository's owner also gets `explore_runs` and `run_performance`.
+  The notebooks open as apps: no code, nothing editable, nothing written into the run, and
+  the run and panel come from the `sbatch` line rather than a dropdown.
+- **Why a compute node.** The pages read parquet files of up to 145 million rows; that is
+  the heavy work the login node is not for. The `test` partition gives a node at once for
+  up to two hours.
+- **Summaries.** Sections that read the whole run (checks, cloud cover per period, the
+  distributions) use what `summaries.sbatch` stored; in the browser they are only read
+  (`notebook_kit.stored`) and say *Not stored yet* until then, because computing them on
+  a full run takes many minutes and the page looks frozen meanwhile.
+- **Big charts.** A chart with one point per chip draws at most 10,000 of them
+  (`notebook_kit.thin`, said in the chart's title): marimo refuses outputs over 8 MB, and
+  the AMW score chart of a full quarter was 260 MB.
+
