@@ -42,6 +42,7 @@ dependencies = [
     "marimo",
     "altair",
     "plotly",
+    "statsmodels>=0.15.0",
 ]
 
 [tool.uv]
