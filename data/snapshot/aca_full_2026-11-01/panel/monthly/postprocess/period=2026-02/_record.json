@@ -1,0 +1,113 @@
+{
+  "frequency": "monthly",
+  "period": "2026-02",
+  "assembled_utc": "2026-11-06T14:31:41+00:00",
+  "subregions": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "inputs": {
+    "1": {
+      "chips_saved": 24043579,
+      "tiles_failed": [],
+      "last_session_finished_utc": "2026-11-04T12:40:57+00:00"
+    },
+    "2": {
+      "chips_saved": 28081436,
+      "tiles_failed": [],
+      "last_session_finished_utc": "2026-11-04T12:41:07+00:00"
+    },
+    "3": {
+      "chips_saved": 18422425,
+      "tiles_failed": [],
+      "last_session_finished_utc": "2026-11-04T12:41:26+00:00"
+    },
+    "4": {
+      "chips_saved": 22493080,
+      "tiles_failed": [],
+      "last_session_finished_utc": "2026-11-04T12:41:29+00:00"
+    },
+    "5": {
+      "chips_saved": 28348052,
+      "tiles_failed": [],
+      "last_session_finished_utc": "2026-11-04T12:41:37+00:00"
+    },
+    "6": {
+      "chips_saved": 24678908,
+      "tiles_failed": [],
+      "last_session_finished_utc": "2026-11-04T12:41:37+00:00"
+    }
+  },
+  "model_members": [
+    "48px_v4.10-CNN800kb",
+    "48px_v4.18-CNN800kd",
+    "48px_v4.20-CNN800kg",
+    "48px_v4.21-CNN100ka",
+    "48px_v4.22-CNN800kb",
+    "48px_v4.22-CNN800kc"
+  ],
+  "rows": 145439028,
+  "tiles_failed": [],
+  "host": "node18-010",
+  "python": "3.11.17",
+  "git_commit": "038123f70345fd31e054fc973421de91152269d6",
+  "git_uncommitted_files": [
+    "bench-1800424.out"
+  ],
+  "packages": {
+    "descarteslabs": "2.1.2",
+    "earthengine-api": "1.7.35",
+    "tensorflow": "2.14.0",
+    "geopandas": "1.1.0",
+    "shapely": "2.1.2",
+    "numpy": "1.26.4",
+    "pandas": "3.0.3",
+    "pyarrow": "25.0.0"
+  },
+  "layer": "postprocess",
+  "columns": [
+    "chip_id",
+    "det_raw",
+    "det_andes",
+    "kth_km_loose",
+    "kth_km_geo_loose",
+    "det_loose",
+    "kth_km_stringent",
+    "kth_km_geo_stringent",
+    "det_stringent"
+  ],
+  "thresholds": {
+    "raw": 0.4,
+    "andes": 0.2,
+    "loose": {
+      "t_main": 0.43,
+      "t_iso": 0.75
+    },
+    "stringent": {
+      "t_main": 0.55,
+      "t_iso": 0.8
+    },
+    "neighbours_k": 5,
+    "isolation_km": 3.0
+  },
+  "counts": {
+    "loose": {
+      "catalogue": 20668,
+      "twins_dropped": 0,
+      "isolated": 2385,
+      "detected": 18517
+    },
+    "stringent": {
+      "catalogue": 14420,
+      "twins_dropped": 0,
+      "isolated": 1734,
+      "detected": 12963
+    },
+    "raw": 22456,
+    "andes": 49
+  }
+}

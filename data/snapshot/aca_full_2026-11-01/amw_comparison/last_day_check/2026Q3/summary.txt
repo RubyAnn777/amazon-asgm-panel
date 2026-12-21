@@ -1,0 +1,20 @@
+2026Q3: 685 Sentinel-2 scenes taken on 2026-09-30 (AMW leaves that day out)
+1. Share of chips whose centre lies under a last-day scene, per subregion. Baseline: 'both, same score', how much of the detections the scenes cover anyway
+   subregion 1: both, same score 78% of 3,290; both, scores differ 97% of 2,106; only ours 91% of 176; only AMW 98% of 111
+   subregion 2: both, same score 0% of 37,990; both, scores differ 59% of 1,565; only ours 67% of 58; only AMW 41% of 27
+   subregion 3: both, same score 48% of 8,576; both, scores differ 100% of 16,862; only ours 100% of 401; only AMW 100% of 231
+   subregion 4: both, same score 1% of 14,007; both, scores differ 66% of 1,814; only ours 84% of 31; only AMW 69% of 13
+   subregion 5: both, same score 41% of 6,771; both, scores differ 100% of 28,009; only ours 100% of 765; only AMW 100% of 129
+   subregion 6: both, same score 83% of 20,306; both, scores differ 88% of 52; only ours 100% of 1; only AMW 100% of 9
+2. Chips that disagree although their centre is not under a last-day scene
+  1,416 chips (1,353 both, scores differ, 40 only ours, 23 only AMW)
+  square touching a last-day scene: 2; centre within 1 km of one: 7
+  score gaps of the 'scores differ' ones: median 0.0053, largest 0.24; under 0.001: 332, 0.001-0.01: 535, 0.01 or more: 486
+3. Re-scoring 45 tiles (39 with disagreements, the rest controls), tolerance 1e-05
+   a. AMW's code + AMW's end date = AMW's published file: 30 of 45 tiles  <- NOT ALL
+   b. our code + our end date = our scores: 45 of 45 tiles
+   c. AMW's 64-bit code + our end date = our scores: 45 of 45 tiles
+   largest gaps: a 2.4e-01, b 1.8e-07, c 1.8e-07
+   disagreement under the last day: a 24 of 24, b 24 of 24, c 24 of 24
+   control: agreement elsewhere: a 6 of 6, b 6 of 6, c 6 of 6
+   disagreement outside the last day: a 0 of 15, b 15 of 15, c 15 of 15

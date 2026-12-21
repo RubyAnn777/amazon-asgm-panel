@@ -85,3 +85,6 @@ cluster_output/
 
 # Static notebook exports to share (notebooks/README.md, step 4)
 reports/
+
+# Zipped copies of data/snapshot, for sharing outside git
+snapshot_*.zip

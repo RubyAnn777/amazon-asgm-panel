@@ -1,0 +1,25 @@
+subregion,outcome,centre under,square touches,elsewhere,chips,share centre under,share under or touching
+1,"both, same score",78,0,0,78,1.0,1.0
+1,"both, scores differ",2112,0,34,2146,0.9842,0.9842
+1,only ours,11,0,0,11,1.0,1.0
+1,only AMW,13,0,0,13,1.0,1.0
+2,"both, same score",717,0,13805,14522,0.0494,0.0494
+2,"both, scores differ",306,0,27,333,0.9189,0.9189
+2,only ours,18,0,0,18,1.0,1.0
+2,only AMW,20,0,1,21,0.9524,0.9524
+3,"both, same score",945,0,7027,7972,0.1185,0.1185
+3,"both, scores differ",113,0,1,114,0.9912,0.9912
+3,only ours,9,0,0,9,1.0,1.0
+3,only AMW,15,0,0,15,1.0,1.0
+4,"both, same score",282,0,925,1207,0.2336,0.2336
+4,"both, scores differ",1264,0,10,1274,0.9922,0.9922
+4,only ours,657,0,0,657,1.0,1.0
+4,only AMW,77,0,0,77,1.0,1.0
+5,"both, same score",33,3,2779,2815,0.0117,0.0128
+5,"both, scores differ",112,0,401,513,0.2183,0.2183
+5,only ours,69,0,9,78,0.8846,0.8846
+5,only AMW,19,0,3,22,0.8636,0.8636
+6,"both, same score",10,0,2,12,0.8333,0.8333
+6,"both, scores differ",4322,0,27,4349,0.9938,0.9938
+6,only ours,2772,0,0,2772,1.0,1.0
+6,only AMW,431,0,1,432,0.9977,0.9977
